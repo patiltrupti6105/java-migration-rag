@@ -1,0 +1,8 @@
+chromadb
+google-genai
+langchain-community
+langchain-core
+langchain-text-splitters
+pymupdf
+rank-bm25
+sentence-transformers
