@@ -1,6 +1,8 @@
 import argparse
 from pathlib import Path
 
+import gradio as gr
+
 from chatbot.chat_service import ChatService
 from embeddings.embedding_manager import EmbeddingManager
 from ingestion.document_loader import load_documents
@@ -8,6 +10,7 @@ from ingestion.text_splitter import split_documents
 from llm.generator import GeminiGenerator
 from retrieval.hybrid_retriever import HybridRetriever
 from retrieval.keyword_retriever import KeywordRetriever
+from retrieval.reranker import CrossEncoderReranker
 from retrieval.vector_retriever import VectorRetriever
 from vectorstore.chroma_store import ChromaStore
 
@@ -38,17 +41,31 @@ def main() -> None:
     vector_retriever = VectorRetriever(store, embeddings)
     keyword_retriever = KeywordRetriever(store)
     hybrid_retriever = HybridRetriever(vector_retriever, keyword_retriever)
-    service = ChatService(hybrid_retriever, GeminiGenerator())
-    print("Java Migration Assistant. Type 'exit' to stop.")
-    while True:
-        question = input("\nYou: ").strip()
-        if question.lower() in {"exit", "quit"}:
-            break
-        if question:
-            try:
-                print("\nAssistant:", service.answer(question))
-            except Exception as error:
-                print(f"\nCould not generate an answer: {error}")
+    reranker = CrossEncoderReranker()
+    service = ChatService(hybrid_retriever, reranker, GeminiGenerator())
+
+    def respond(message: str, history: list[dict]) -> str:
+        try:
+            return service.answer(message, history)
+        except Exception as error:
+            return f"Could not generate an answer: {error}"
+
+    chat = gr.ChatInterface(
+        fn=respond,
+        title="Java Migration Assistant",
+        description="Ask about Java 8 to Java 17 migration, or paste an individual Java code snippet.",
+        textbox=gr.Textbox(
+    lines=6,
+    placeholder="Ask a migration question or paste Java code...",
+    submit_btn="Send",
+    stop_btn="Stop",
+),
+        examples=[
+            "What changed when migrating from Java 8 to Java 17?",
+            "Why can reflection into JDK internals fail on Java 17?",
+        ],
+    )
+    chat.launch()
 
 
 if __name__ == "__main__":

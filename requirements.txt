@@ -1,5 +1,6 @@
 chromadb
 google-genai
+gradio
 langchain-community
 langchain-core
 langchain-text-splitters
